@@ -68,6 +68,52 @@ class LocationService: Service() {
         startForeground(14161,notification("Seguimiento laboral configurado"))
         handler.post(scheduleLoop)
         handler.postDelayed(updateLoop,30_000)
+        handler.postDelayed(routeLoop,5_000)
+    }
+
+    // Ruta de despacho: cada 3 minutos pregunta si al chofer le asignaron o iniciaron una ruta y le avisa.
+    private val routeLoop=object: Runnable {
+        override fun run(){
+            executor.execute { checkRoute() }
+            handler.postDelayed(this,3*60*1000L)
+        }
+    }
+
+    private fun checkRoute(){
+        val res=ApiClient.postJson(this,"/api/terreno/ruta.php",JSONObject())?:return
+        if(!res.optBoolean("ok",false)) return
+        val ruta=res.optJSONObject("ruta")
+        val estado=ruta?.optString("estado")?:""
+        val key=if(ruta==null) "" else ruta.optInt("id").toString()+":"+estado
+        val wasInProgress=prefs.routeInProgress
+        prefs.routeInProgress=estado=="en_despacho"
+        if(prefs.routeInProgress!=wasInProgress){ handler.removeCallbacks(scheduleLoop); handler.post(scheduleLoop) }
+        val prev=prefs.lastRouteKey
+        prefs.lastRouteKey=key
+        if(ruta==null || key==prev) return
+        val numero=ruta.optInt("numero"); val paradas=ruta.optInt("pendientes")
+        val nueva=prev.substringBefore(":")!=ruta.optInt("id").toString()
+        val texto=when {
+            estado=="en_despacho" -> "Ruta #$numero en despacho · $paradas parada(s) pendiente(s). Toca para verla."
+            nueva -> "Te asignaron la ruta #$numero · $paradas parada(s). Toca para verla."
+            else -> return
+        }
+        notifyRoute(texto,res.optString("path","/modules/ruta_despacho_chofer.php"))
+    }
+
+    private fun notifyRoute(text:String,path:String){
+        val open=Intent(this,MainActivity::class.java).putExtra("open_path",path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pi=PendingIntent.getActivity(this,14170,open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n=NotificationCompat.Builder(this,"rutas")
+            .setSmallIcon(android.R.drawable.ic_dialog_map)
+            .setContentTitle("ContaSimp · Ruta de despacho")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        try{ (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(14170,n) }catch(_:SecurityException){}
     }
 
     private val scheduleLoop=object: Runnable {
@@ -75,7 +121,7 @@ class LocationService: Service() {
             if(!prefs.trackingEnabled){ stopUpdates(); stopSelf(); return }
             val t=LocalTime.now()
             val inside=!t.isBefore(LocalTime.of(9,0)) && !t.isAfter(LocalTime.of(18,30))
-            if(inside)startUpdates() else stopUpdates()
+            if(inside || prefs.routeInProgress)startUpdates() else stopUpdates()
             handler.postDelayed(this,60_000)
         }
     }
@@ -129,6 +175,7 @@ class LocationService: Service() {
         if(Build.VERSION.SDK_INT>=26){
             val c=NotificationChannel("tracker","Seguimiento de terreno",NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(c)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("rutas","Rutas de despacho",NotificationManager.IMPORTANCE_HIGH))
         }
     }
 
@@ -144,6 +191,6 @@ class LocationService: Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags:Int, startId:Int):Int=START_STICKY
-    override fun onDestroy(){handler.removeCallbacks(scheduleLoop);handler.removeCallbacks(updateLoop);stopUpdates();executor.shutdownNow();super.onDestroy()}
+    override fun onDestroy(){handler.removeCallbacks(scheduleLoop);handler.removeCallbacks(updateLoop);handler.removeCallbacks(routeLoop);stopUpdates();executor.shutdownNow();super.onDestroy()}
     override fun onBind(intent: Intent?): IBinder?=null
 }

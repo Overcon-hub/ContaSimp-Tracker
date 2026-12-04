@@ -1,1 +1,1 @@
-<resources><style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#2563EB</item></style></resources>
+<resources><style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#2563EB</item></style><style name="AppTheme.Web" parent="Theme.AppCompat.Light.DarkActionBar"><item name="colorPrimary">#183047</item><item name="colorPrimaryDark">#0F1F2E</item><item name="colorAccent">#78A900</item></style></resources>
