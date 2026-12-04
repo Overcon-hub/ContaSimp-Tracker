@@ -26,6 +26,7 @@ object UpdateManager {
     private val executor=Executors.newSingleThreadExecutor()
 
     fun check(context: Context, showNoUpdate: Boolean=false) {
+        if(BuildConfig.DEBUG) return // la app de prueba no se actualiza sola
         executor.execute {
             try {
                 val prefs=AppPrefs(context)

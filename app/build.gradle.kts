@@ -39,7 +39,14 @@ android {
     }
 
     buildTypes {
+        // Versión de prueba: se instala al lado de la app oficial (otro id), sin reemplazarla ni actualizarla.
+        debug {
+            applicationIdSuffix = ".prueba"
+            versionNameSuffix = "-prueba"
+            resValue("string", "app_name", "ContaSimp PRUEBA")
+        }
         release {
+            resValue("string", "app_name", "ContaSimp")
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("stableRelease")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
