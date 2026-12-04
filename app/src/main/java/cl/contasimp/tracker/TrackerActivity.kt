@@ -28,7 +28,7 @@ class TrackerActivity: AppCompatActivity(){
         val url=EditText(this).apply{setText(prefs.baseUrl)}
         root.addView(url,ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)
         root.addView(label("Token del dispositivo"))
-        val token=EditText(this).apply{setText(prefs.token);hint="ct_..."}
+        val token=EditText(this).apply{setText(prefs.token);hint="Se completa solo al iniciar sesión en ContaSimp"}
         root.addView(token,ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)
         status=TextView(this).apply{setPadding(0,24,0,18);textSize=16f}
         root.addView(status)

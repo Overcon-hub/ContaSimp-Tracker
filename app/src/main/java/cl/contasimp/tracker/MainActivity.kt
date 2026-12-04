@@ -43,6 +43,10 @@ class MainActivity: AppCompatActivity() {
     private val askLocation=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ _ ->
         pendingGeo?.let{(origin,cb)->cb.invoke(origin,hasLocation(),false)}; pendingGeo=null
     }
+    private val askTracking=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ _ ->
+        if(hasLocation()) startTrackingService()
+        else Toast.makeText(this,"Sin permiso de ubicación no se registra tu ruta. Puedes darlo en Seguimiento GPS.",Toast.LENGTH_LONG).show()
+    }
 
     private val baseHost get()=Uri.parse(prefs.baseUrl).host?:"app.contasimp.cl"
     private fun isOwn(url:String?)=url!=null&&Uri.parse(url).let{(it.scheme=="https"||it.scheme=="http")&&it.host==baseHost}
@@ -111,6 +115,19 @@ class MainActivity: AppCompatActivity() {
         if(savedInstanceState!=null) web.restoreState(savedInstanceState) else web.loadUrl(startUrl(intent))
         UpdateManager.check(this,false)
         if(intent.getBooleanExtra("install_update",false)) UpdateManager.installIfReady(this)
+        if(prefs.trackingEnabled&&prefs.token.isNotBlank()&&hasLocation()) startTrackingService()
+    }
+
+    /** Pide los permisos de ubicación (y de avisos) y enciende el GPS laboral y de ruta. */
+    private fun enableTracking() {
+        val list=mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION)
+        if(android.os.Build.VERSION.SDK_INT>=33) list.add(Manifest.permission.POST_NOTIFICATIONS)
+        if(list.any{ContextCompat.checkSelfPermission(this,it)!=PackageManager.PERMISSION_GRANTED}) askTracking.launch(list.toTypedArray())
+        else startTrackingService()
+    }
+
+    private fun startTrackingService() {
+        try { ContextCompat.startForegroundService(this,Intent(this,LocationService::class.java)) } catch(_: Exception) {}
     }
 
     private fun startUrl(i: Intent?): String {
@@ -187,6 +204,17 @@ class MainActivity: AppCompatActivity() {
     inner class Bridge {
         @JavascriptInterface fun version(): String=BuildConfig.VERSION_NAME
         @JavascriptInterface fun trackingEnabled(): Boolean=prefs.trackingEnabled&&prefs.token.isNotBlank()
+        /** "empresa:usuario" ya vinculado, o vacío si el teléfono aún no tiene token. */
+        @JavascriptInterface fun linkKey(): String=if(prefs.token.isBlank()) "" else prefs.linkKey
+        @JavascriptInterface fun deviceInfo(): String=JSONObject().put("uuid",prefs.deviceUuid).put("modelo",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL).toString()
+        /** ContaSimp entrega el token del teléfono al iniciar sesión: ya no hay que escribirlo a mano. */
+        @JavascriptInterface fun setDeviceToken(token: String, key: String) {
+            runOnUiThread {
+                if(!isOwn(web.url)||!token.startsWith("ct_")||token.length<20) return@runOnUiThread
+                prefs.token=token; prefs.linkKey=key; prefs.trackingEnabled=true
+                enableTracking()
+            }
+        }
         @JavascriptInterface fun scan() {
             runOnUiThread {
                 if(!isOwn(web.url)) return@runOnUiThread

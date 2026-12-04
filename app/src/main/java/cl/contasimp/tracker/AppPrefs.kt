@@ -13,6 +13,13 @@ class AppPrefs(context: Context) {
     var trackingEnabled: Boolean
         get() = p.getBoolean("tracking_enabled", false)
         set(v) = p.edit().putBoolean("tracking_enabled", v).apply()
+    /** Empresa y usuario ("empresa:usuario") con que ContaSimp vinculó este teléfono al iniciar sesión. */
+    var linkKey: String
+        get() = p.getString("link_key", "") ?: ""
+        set(v) = p.edit().putString("link_key", v).apply()
+    /** Identificador fijo de esta instalación (el mismo que usa el GPS). */
+    val deviceUuid: String
+        get() = p.getString("uuid", null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString("uuid", it).apply() }
     /** Última ruta de despacho conocida ("id:estado"), para avisar solo cuando cambia. */
     var lastRouteKey: String
         get() = p.getString("last_route_key", "") ?: ""

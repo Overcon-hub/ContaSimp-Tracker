@@ -164,12 +164,7 @@ class LocationService: Service() {
         return bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0,100)
     }
 
-    private fun deviceUuid(): String {
-        val sp=getSharedPreferences("contasimp_tracker",MODE_PRIVATE)
-        var id=sp.getString("uuid",null)
-        if(id==null){id=UUID.randomUUID().toString();sp.edit().putString("uuid",id).apply()}
-        return id
-    }
+    private fun deviceUuid(): String=AppPrefs(this).deviceUuid
 
     private fun createChannel(){
         if(Build.VERSION.SDK_INT>=26){

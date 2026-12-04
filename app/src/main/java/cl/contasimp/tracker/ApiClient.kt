@@ -13,7 +13,9 @@ object ApiClient {
             conn.requestMethod="POST"; conn.connectTimeout=10000; conn.readTimeout=10000; conn.doOutput=true
             conn.setRequestProperty("Authorization", "Bearer ${prefs.token}"); conn.setRequestProperty("Content-Type","application/json; charset=utf-8")
             conn.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
-            conn.responseCode in 200..299
+            val code=conn.responseCode
+            if(code==401) forgetToken(prefs)
+            code in 200..299
         } catch (_: Exception) { false } finally { conn.disconnect() }
     }
 
@@ -25,7 +27,12 @@ object ApiClient {
             conn.requestMethod="POST"; conn.connectTimeout=10000; conn.readTimeout=10000; conn.doOutput=true
             conn.setRequestProperty("Authorization", "Bearer ${prefs.token}"); conn.setRequestProperty("Content-Type","application/json; charset=utf-8")
             conn.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
-            if(conn.responseCode !in 200..299) null else JSONObject(conn.inputStream.bufferedReader().use{it.readText()})
+            val code=conn.responseCode
+            if(code==401) forgetToken(prefs)
+            if(code !in 200..299) null else JSONObject(conn.inputStream.bufferedReader().use{it.readText()})
         } catch (_: Exception) { null } finally { conn.disconnect() }
     }
+
+    /** ContaSimp rechazó el token (regenerado o teléfono dado de baja): se vuelve a vincular al abrir la app con sesión iniciada. */
+    private fun forgetToken(prefs: AppPrefs) { prefs.token=""; prefs.linkKey="" }
 }
