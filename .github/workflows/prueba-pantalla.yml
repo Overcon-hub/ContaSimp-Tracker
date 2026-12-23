@@ -33,14 +33,15 @@ jobs:
       - name: Capturas
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; P=cl.contasimp.tracker.prueba; mkdir -p out
-          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >out/emu.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -dns-server 8.8.8.8,1.1.1.1 >out/emu.log 2>&1 &
           sleep 15; pgrep -f qemu-system || { cat out/emu.log; exit 1; }
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           foto(){ adb exec-out screencap -p > "out/api${{ matrix.api }}-$1.png"; }
           toca(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull -q /sdcard/u.xml "out/$2.xml"; B=$(grep -oP "text=\"$1\"[^>]*bounds=\"\K[^\"]+" "out/$2.xml" | head -1 | tr -c '0-9\n' ' '); set -- $B; [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
-          adb shell am start -W -n $P/cl.contasimp.tracker.MainActivity; sleep 25; foto 1-inicio
+          adb shell am start -W -n $P/cl.contasimp.tracker.MainActivity; sleep 30; foto 0-30s; sleep 45; foto 1-inicio
+          { adb shell ping -c 2 app.contasimp.cl; curl -sS -o /dev/null -w 'runner http %{http_code}\n' -m 20 https://app.contasimp.cl/mobile/index.php; adb logcat -d | grep -iE 'chromium|cr_|WebView|net::' | tail -60; } > out/red.txt 2>&1 || true
           adb shell input tap 540 1200; sleep 4; foto 2-toque; adb shell input keyevent 111; sleep 2
           adb shell input keyevent 82; sleep 2; foto 3-menu
           toca "Seguimiento GPS" menu; sleep 4; foto 4-gps
