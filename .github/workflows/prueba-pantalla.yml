@@ -7,7 +7,9 @@ permissions:
 jobs:
   pantalla:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     strategy:
       fail-fast: false
       matrix:
@@ -24,14 +26,16 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; yes | "$SM" --licenses >/dev/null || true
           "$SM" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"; df -h / | tail -1
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_5
-          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >emu.log 2>&1 &
       - name: Compilar
         run: gradle :app:assembleDebug --stacktrace
       - name: Capturas
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; P=cl.contasimp.tracker.prueba; mkdir -p out
-          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >out/emu.log 2>&1 &
+          sleep 15; pgrep -f qemu-system || { cat out/emu.log; exit 1; }
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           foto(){ adb exec-out screencap -p > "out/api${{ matrix.api }}-$1.png"; }
