@@ -5,15 +5,20 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.ViewGroup
 import android.webkit.*
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.view.ContextThemeWrapper
+import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -24,6 +29,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+
+private val BAR_COLOR=Color.rgb(12,26,38)
 
 /** Pantalla principal: todo ContaSimp dentro de la app, con cámara, fotos, PDF, GPS y lector de códigos nativo. */
 class MainActivity: AppCompatActivity() {
@@ -59,7 +66,16 @@ class MainActivity: AppCompatActivity() {
         prefs=AppPrefs(this)
         title="ContaSimp"
         web=WebView(this)
-        setContentView(web)
+        // Desde Android 15 la app ocupa toda la pantalla: barra y página van una bajo la otra, dentro del área visible.
+        val bar=Toolbar(ContextThemeWrapper(this,androidx.appcompat.R.style.ThemeOverlay_AppCompat_Dark_ActionBar)).apply{ setBackgroundColor(BAR_COLOR); setTitleTextColor(Color.WHITE); popupTheme=androidx.appcompat.R.style.ThemeOverlay_AppCompat_Light }
+        val root=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL; setBackgroundColor(BAR_COLOR)
+            addView(bar,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,(48*resources.displayMetrics.density).toInt()))
+            addView(web,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f))
+        }
+        setContentView(root)
+        setSupportActionBar(bar)
+        fitSystemBars(window,root,lightBackground=false)
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false)
         web.settings.apply {

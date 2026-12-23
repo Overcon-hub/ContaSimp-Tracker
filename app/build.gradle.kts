@@ -15,8 +15,8 @@ android {
         applicationId = "cl.contasimp.tracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.41.313"
+        versionCode = 7
+        versionName = "1.41.314"
     }
 
     signingConfigs {

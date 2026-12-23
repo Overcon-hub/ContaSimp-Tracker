@@ -1,0 +1,47 @@
+name: Prueba de pantalla
+on:
+  push:
+    branches: ['fase2-barra']
+permissions:
+  contents: read
+jobs:
+  pantalla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: SDK y emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; yes | "$SM" --licenses >/dev/null || true
+          "$SM" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >emu.log 2>&1 &
+      - name: Compilar
+        run: gradle :app:assembleDebug --stacktrace
+      - name: Capturas
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"; P=cl.contasimp.tracker.prueba; mkdir -p out
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          foto(){ adb exec-out screencap -p > "out/api${{ matrix.api }}-$1.png"; }
+          toca(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull -q /sdcard/u.xml "out/$2.xml"; B=$(grep -oP "text=\"$1\"[^>]*bounds=\"\K[^\"]+" "out/$2.xml" | head -1 | tr -c '0-9\n' ' '); set -- $B; [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
+          adb shell am start -W -n $P/cl.contasimp.tracker.MainActivity; sleep 25; foto 1-inicio
+          adb shell input tap 540 1200; sleep 4; foto 2-toque; adb shell input keyevent 111; sleep 2
+          adb shell input keyevent 82; sleep 2; foto 3-menu
+          toca "Seguimiento GPS" menu; sleep 4; foto 4-gps
+          adb shell dumpsys window | grep -i "mCurrentFocus" || true
+          adb logcat -d | grep -A15 "FATAL EXCEPTION" > "out/api${{ matrix.api }}-errores.txt" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pantalla-api${{ matrix.api }}', path: out }

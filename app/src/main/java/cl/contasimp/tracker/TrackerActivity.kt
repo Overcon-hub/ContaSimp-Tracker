@@ -50,7 +50,9 @@ class TrackerActivity: AppCompatActivity(){
         stop.setOnClickListener{prefs.trackingEnabled=false;stopService(Intent(this,LocationService::class.java));refresh()}
         update.setOnClickListener{UpdateManager.check(this,true);Toast.makeText(this,"Buscando actualización…",Toast.LENGTH_SHORT).show()}
         settings.setOnClickListener{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:$packageName")))}
-        setContentView(root)
+        val scroll=ScrollView(this).apply{clipToPadding=false;addView(root)}
+        setContentView(scroll)
+        fitSystemBars(window,scroll,lightBackground=true)
         refresh()
         UpdateManager.check(this,false)
         if(intent.getBooleanExtra("install_update",false)) UpdateManager.installIfReady(this)
